@@ -42,7 +42,11 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jetpack", meta = (ClampMin = "0", ClampMax = "1"))
 	float JetpackAirControl = 1.f;
 
-	/** Tiempo que queda. Solo se recarga al tocar el suelo */
+	/** Segundos que tarda en recargarse entera estando en el suelo */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jetpack", meta = (ClampMin = "0.01"))
+	float JetpackRechargeTime = 1.5f;
+
+	/** Tiempo que queda. Solo se recarga en el suelo */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Jetpack")
 	float RemainingJetpackTime = 0.f;
 
@@ -56,6 +60,9 @@ protected:
 	void StopJetpack();
 
 private:
+	/** Escribe arriba a la izquierda la batería y lo que falta para recargarla */
+	void ShowJetpackDebug() const;
+
 	// Valores normales del personaje, para devolverlos al parar el jetpack
 	float DefaultGravityScale = 1.f;
 	float DefaultAirControl = 0.f;

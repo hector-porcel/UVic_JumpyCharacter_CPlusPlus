@@ -1,5 +1,6 @@
 #include "JumpyCharacter.h"
 #include "EnhancedInputComponent.h"
+#include "Engine/Engine.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 AJumpyCharacter::AJumpyCharacter()
@@ -62,25 +63,60 @@ void AJumpyCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (!bIsJetpackActive)
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+
+	if (bIsJetpackActive)
+	{
+		Movement->Velocity.Z = FMath::FInterpConstantTo(Movement->Velocity.Z, JetpackRiseSpeed, DeltaTime, JetpackAcceleration);
+
+		RemainingJetpackTime = FMath::Max(0.f, RemainingJetpackTime - DeltaTime);
+		if (RemainingJetpackTime <= 0.f)
+		{
+			StopJetpack();
+		}
+	}
+	else if (!Movement->IsFalling())
+	{
+		// En el suelo se recarga poco a poco; en el aire no
+		RemainingJetpackTime = FMath::Min(MaxJetpackTime, RemainingJetpackTime + MaxJetpackTime / JetpackRechargeTime * DeltaTime);
+	}
+
+	ShowJetpackDebug();
+}
+
+void AJumpyCharacter::ShowJetpackDebug() const
+{
+	if (!GEngine || !IsPlayerControlled())
 	{
 		return;
 	}
 
-	FVector& Velocity = GetCharacterMovement()->Velocity;
-	Velocity.Z = FMath::FInterpConstantTo(Velocity.Z, JetpackRiseSpeed, DeltaTime, JetpackAcceleration);
+	const float Battery = MaxJetpackTime > 0.f ? RemainingJetpackTime / MaxJetpackTime * 100.f : 0.f;
 
-	RemainingJetpackTime = FMath::Max(0.f, RemainingJetpackTime - DeltaTime);
-	if (RemainingJetpackTime <= 0.f)
+	FString Cooldown;
+	if (RemainingJetpackTime >= MaxJetpackTime)
 	{
-		StopJetpack();
+		Cooldown = TEXT("carregat");
 	}
+	else if (GetCharacterMovement()->IsFalling())
+	{
+		Cooldown = TEXT("es recarrega en tocar terra");
+	}
+	else
+	{
+		const float SecondsLeft = (MaxJetpackTime - RemainingJetpackTime) / MaxJetpackTime * JetpackRechargeTime;
+		Cooldown = FString::Printf(TEXT("%.1f s per estar carregat"), SecondsLeft);
+	}
+
+	// Claves fijas: cada frame se sustituye el mismo mensaje en vez de apilar uno nuevo
+	GEngine->AddOnScreenDebugMessage(1, 0.5f, FColor::Cyan, FString::Printf(TEXT("Bateria del jetpack: %.0f%%"), Battery));
+	GEngine->AddOnScreenDebugMessage(2, 0.5f, FColor::Yellow, FString::Printf(TEXT("Temps de rec\u00E0rrega: %s"), *Cooldown));
 }
 
 void AJumpyCharacter::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
 
+	// La recarga la hace Tick mientras está en el suelo
 	StopJetpack();
-	RemainingJetpackTime = MaxJetpackTime;
 }
